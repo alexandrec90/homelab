@@ -89,6 +89,8 @@ def docker() -> None:
         pytest.fail("no docker on PATH")
     if run(["docker", "info"]).returncode != 0:
         pytest.fail("the Docker daemon is not running")
+    if run(["docker", "buildx", "version"]).returncode != 0:
+        pytest.fail("no docker buildx plugin, which reads each pin")
 
 
 @pytest.fixture
@@ -142,8 +144,13 @@ def test_compose_accepts_every_stack_on_one_machine(checkout):
 
 @pytest.mark.parametrize("image", IMAGES)
 def test_a_pinned_image_is_on_its_registry(image):
-    """Regression guard for the pin a host's `docker compose pull` would stop on."""
-    passed(run(["docker", "manifest", "inspect", image]))
+    """Regression guard for the pin a host's `docker compose pull` would stop on.
+
+    Read with buildx, the resolver a pull uses, not `docker manifest inspect`: that
+    client refused valkey's OCI index with "manifest verification failed for digest"
+    although the registry served it under that digest and its bytes hash to it.
+    """
+    passed(run(["docker", "buildx", "imagetools", "inspect", image]))
 
 
 def test_deploy_serves_the_whole_fleet_from_a_real_proxy(checkout, proxy_deploy):

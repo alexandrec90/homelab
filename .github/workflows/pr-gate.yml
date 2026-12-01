@@ -161,7 +161,7 @@ jobs:
     needs: devkit-drift
     if: ${{ !cancelled() && github.event_name != 'pull_request' }}
     # The runner's own Docker daemon and the public registries are all the tier needs:
-    # Compose validates each machine, `docker manifest inspect` reads each pin, and one
+    # Compose validates each machine, `docker buildx imagetools inspect` reads each pin, and one
     # unpublished proxy deploy runs in a throwaway copy. Nothing here reaches a real host.
     runs-on: ubuntu-latest
     concurrency:
