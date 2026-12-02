@@ -12,7 +12,7 @@ x-common: &common
 services:
   minecraft:
     <<: *common
-    image: itzg/minecraft-server:2026.11.0
+    image: itzg/minecraft-server:2026.11.1
     ports:
       - "25565:25565"
     environment:
