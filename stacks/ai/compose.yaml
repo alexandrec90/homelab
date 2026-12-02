@@ -11,7 +11,7 @@ x-common: &common
 services:
   ollama:
     <<: *common
-    image: ollama/ollama:0.40.17
+    image: ollama/ollama:0.40.19
     ports:
       - "11434:11434"
     environment:
