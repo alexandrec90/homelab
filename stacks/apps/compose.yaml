@@ -10,7 +10,7 @@ x-common: &common
 services:
   mealie:
     <<: *common
-    image: ghcr.io/mealie-recipes/mealie:v3.31.0
+    image: ghcr.io/mealie-recipes/mealie:v3.32.0
     ports:
       - "9925:9000"
     environment:
@@ -24,7 +24,7 @@ services:
 
   actual:
     <<: *common
-    image: actualbudget/actual-server:26.11.0
+    image: actualbudget/actual-server:26.12.0
     ports:
       - "5006:5006"
     volumes:

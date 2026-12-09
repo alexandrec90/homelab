@@ -11,7 +11,7 @@ x-common: &common
 services:
   uptime-kuma:
     <<: *common
-    image: louislam/uptime-kuma:2.5.12
+    image: louislam/uptime-kuma:2.5.13
     ports:
       - "3001:3001"
     volumes:
