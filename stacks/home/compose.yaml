@@ -12,7 +12,7 @@ x-common: &common
 services:
   home-assistant:
     <<: *common
-    image: ghcr.io/home-assistant/home-assistant:2026.12.1
+    image: ghcr.io/home-assistant/home-assistant:2026.12.2
     network_mode: host
     environment:
       TZ: ${TZ:-Etc/UTC}

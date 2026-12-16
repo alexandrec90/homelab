@@ -10,7 +10,7 @@ x-common: &common
 services:
   syncthing:
     <<: *common
-    image: syncthing/syncthing:2.1.7
+    image: syncthing/syncthing:2.2.0
     ports:
       - "8384:8384"
       - "22000:22000/tcp"

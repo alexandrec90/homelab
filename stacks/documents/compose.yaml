@@ -11,7 +11,7 @@ x-common: &common
 services:
   paperless:
     <<: *common
-    image: ghcr.io/paperless-ngx/paperless-ngx:3.5.1
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.1
     depends_on:
       - paperless-redis
     ports:
@@ -35,6 +35,6 @@ services:
 
   paperless-redis:
     <<: *common
-    image: valkey/valkey:9.2.1-alpine
+    image: valkey/valkey:9.2.2-alpine
     volumes:
       - ${DATA_ROOT}/documents/redis:/data

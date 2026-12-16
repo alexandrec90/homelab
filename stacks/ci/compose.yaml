@@ -12,7 +12,7 @@ x-common: &common
 services:
   github-runner:
     <<: *common
-    image: myoung34/github-runner:2.338.2
+    image: myoung34/github-runner:2.339.0
     environment:
       RUNNER_SCOPE: repo
       REPO_URL: ${GITHUB_RUNNER_REPO_URL:?set GITHUB_RUNNER_REPO_URL in .env}
