@@ -11,7 +11,7 @@ x-common: &common
 services:
   paperless:
     <<: *common
-    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.1
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.3
     depends_on:
       - paperless-redis
     ports:
