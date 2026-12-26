@@ -10,12 +10,13 @@ host, NAS or LAN address is reached: the inventory is replaced with `10.0.0.x` m
 
 Every test works in a copy of the checkout under `tmp_path`, so a real `.env`,
 `.generated/` and `data/` are never touched. No stack runs as written, because the machine
-running them is not a host and its ports may not be free: the one container started is
-the proxy, with its published ports taken out, and it publishes nothing while it runs.
+running them is not a host and its ports may not be free: the only containers started are
+the proxy's and Audiobookshelf's, with their published ports taken out.
 """
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
 import shutil
@@ -23,6 +24,7 @@ import subprocess
 import sys
 from collections.abc import Iterator
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -109,9 +111,8 @@ def checkout(tmp_path: Path) -> Path:
     return tmp_path
 
 
-@pytest.fixture
-def proxy_deploy(checkout: Path) -> Iterator[subprocess.CompletedProcess[str]]:
-    """`deploy` of the real proxy, unpublished, with the rest of the fleet behind it.
+def place_alone(root: Path, name: str, published: int) -> None:
+    """Put one stack on `EDGE`, publishing nothing, and the rest of the fleet elsewhere.
 
     A deploy always uses the project name `homelab` and removes that project's orphans, so
     on a machine already running one this would take the real services down. It refuses.
@@ -120,11 +121,17 @@ def proxy_deploy(checkout: Path) -> Iterator[subprocess.CompletedProcess[str]]:
     existing = passed(run(["docker", "ps", "--all", "--quiet", "--filter", label])).stdout
     if existing.strip():
         pytest.fail(f"this machine already has a compose project named {PROJECT}")
-    place(checkout, {EDGE: [PROXY_STACK], "rest": sorted(set(load_stacks(checkout)) - {"proxy"})})
-    compose = checkout / "stacks" / PROXY_STACK / "compose.yaml"
+    place(root, {EDGE: [name], "rest": sorted(set(load_stacks(root)) - {name})})
+    compose = root / "stacks" / name / "compose.yaml"
     text, removed = PUBLISHED_PORTS.subn("", compose.read_text(encoding="utf-8"))
-    assert removed == 1, "the proxy stack publishes its ports some other way now"
+    assert removed == published, f"the {name} stack publishes its ports some other way now"
     compose.write_text(text, encoding="utf-8", newline="\n")
+
+
+@pytest.fixture
+def proxy_deploy(checkout: Path) -> Iterator[subprocess.CompletedProcess[str]]:
+    """`deploy` of the real proxy, unpublished, with the rest of the fleet behind it."""
+    place_alone(checkout, PROXY_STACK, published=1)
     try:
         yield homelab(checkout, "deploy", "--machine", EDGE)
     finally:
@@ -161,3 +168,79 @@ def test_deploy_serves_the_whole_fleet_from_a_real_proxy(checkout, proxy_deploy)
     sites = load_fleet(checkout).sites()
     assert sites, "the fleet has no routes, so this proves nothing"
     assert [site.host for site in sites if site.host not in served] == []
+
+
+# A server the way a person leaves it: its first user, and a library. Then what the next
+# version has to do with it: let that user in, list the library, and add another.
+ABS_CALLS = """
+const base = 'http://127.0.0.1/audiobookshelf'
+const call = async (path, body, token) => {
+  const headers = { 'content-type': 'application/json', authorization: 'Bearer ' + token }
+  const method = body ? 'POST' : 'GET'
+  const reply = await fetch(base + path, { method, headers, body: body && JSON.stringify(body) })
+  if (!reply.ok) throw new Error(path + ' ' + reply.status + ' ' + (await reply.text()))
+  return reply.headers.get('content-type')?.includes('json') ? reply.json() : reply.text()
+}
+const main = async (first, library) => {
+  for (let tries = 60; ; tries--) {
+    try { await call('/status'); break } catch (error) { if (!tries) throw error }
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+  }
+  const who = { username: 'root', password: 'e2e-password' } // pragma: allowlist secret
+  if (first) await call('/init', { newRoot: who })
+  const token = (await call('/login', who)).user.accessToken
+  const folders = [{ fullPath: '/audiobooks' }]
+  await call('/api/libraries', { name: library, folders, mediaType: 'book' }, token)
+  const { libraries } = await call('/api/libraries', null, token)
+  console.log(JSON.stringify(libraries.map((one) => one.name).sort()))
+}
+"""
+
+
+@pytest.fixture
+def audiobookshelf_2(checkout: Path) -> Iterator[ModuleType]:
+    """Version 2 running on a host's own folders, as `scripts/audiobookshelf-major.py` runs it."""
+    (checkout / "scripts").mkdir()
+    script = shutil.copy(REPO / "scripts" / "audiobookshelf-major.py", checkout / "scripts")
+    spec = importlib.util.spec_from_file_location("audiobookshelf_major_e2e", script)
+    assert spec is not None
+    assert spec.loader is not None
+    major = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = major  # dataclasses reads its module's annotations here
+    spec.loader.exec_module(major)
+    if run(["docker", "container", "inspect", major.OLD_CONTAINER]).returncode == 0:
+        pytest.fail(f"this machine already has a container named {major.OLD_CONTAINER}")
+    place_alone(checkout, "audio", published=2)
+    host = major.read_host(checkout, EDGE)
+    for name in ("config", "metadata"):
+        (host.old / name).mkdir(parents=True)
+    command = major.old_version_command(host)
+    port = command.index("--publish")
+    try:
+        passed(run([*command[:port], *command[port + 2 :]]))
+        yield major
+    finally:
+        run(["docker", "rm", "--force", major.OLD_CONTAINER])
+        homelab(checkout, "compose", "--machine", EDGE, "down")
+
+
+def test_audiobookshelf_2_data_is_carried_to_3(checkout, audiobookshelf_2):
+    """The guard refuses version 2's data, and the script then carries every row over."""
+    major = audiobookshelf_2
+    seed = [major.OLD_CONTAINER, "node", "-e", ABS_CALLS + "main(true, 'Before')"]
+    assert json.loads(passed(run(["docker", "exec", *seed])).stdout) == ["Before"]
+
+    compose = ("compose", "--machine", EDGE)
+    refused = homelab(checkout, *compose, "run", "--rm", "--no-deps", major.SERVICE)
+    assert refused.returncode == 1
+    assert "audiobookshelf-major.py" in refused.stdout + refused.stderr
+
+    script = ["scripts/audiobookshelf-major.py", "--machine", EDGE]
+    done = run([sys.executable, "-S", *script], checkout)
+    report = (checkout / "logs" / "audiobookshelf-major.json").read_text(encoding="utf-8")
+    assert done.returncode == 0, report
+    assert json.loads(report)["status"] == "carried over"
+
+    after = (major.SERVICE, "node", "-e", ABS_CALLS + "main(false, 'After')")
+    served = passed(homelab(checkout, *compose, "exec", "-T", *after)).stdout
+    assert json.loads(served) == ["After", "Before"]

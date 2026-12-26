@@ -11,15 +11,28 @@ x-common: &common
 services:
   audiobookshelf:
     <<: *common
-    image: ghcr.io/advplyr/audiobookshelf:2.39.0
+    image: ghcr.io/advplyr/audiobookshelf:3.0.1
     user: ${PUID}:${PGID}
+    # Version 3 has a folder of its own, so version 2's stays as the way back. It refuses to
+    # start, rather than come up empty, until the data is carried over by
+    # `scripts/audiobookshelf-major.py`.
+    command:
+      - sh
+      - -c
+      - |
+        if [ -f /v2/config/absdatabase.sqlite ] && [ ! -f /config/absdatabase.sqlite ]; then
+          echo "Version 2 data is waiting: run python3 scripts/audiobookshelf-major.py" >&2
+          exit 1
+        fi
+        exec node dist-server/index.js
     ports:
       - "13378:80"
     environment:
       TZ: ${TZ:-Etc/UTC}
     volumes:
-      - ${DATA_ROOT}/audiobookshelf/config:/config
-      - ${DATA_ROOT}/audiobookshelf/metadata:/metadata
+      - ${DATA_ROOT}/audiobookshelf:/v2:ro
+      - ${DATA_ROOT}/audiobookshelf-3/config:/config
+      - ${DATA_ROOT}/audiobookshelf-3/metadata:/metadata
       - ${MEDIA_ROOT}/audiobooks:/audiobooks
       - ${MEDIA_ROOT}/podcasts:/podcasts
 

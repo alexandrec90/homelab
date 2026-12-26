@@ -1,0 +1,27 @@
+# alex-pc was off on 2026-12-26, when the other three PCs were searched and held no
+# Audiobookshelf data. No machine in inventory.toml exists yet, so none is expected here.
+when = "merged"
+on = "alex-pc"
+agent = """
+Audiobookshelf moved from version 2 to 3 in stacks/audio/compose.yaml, and this PC could not
+be searched for version 2 data at the time. Look for it here: docker ps -a, docker images and
+docker volume ls for anything named audiobookshelf or homelab, and a file named
+absdatabase.sqlite under a homelab checkout's data folder, under any data_root in
+inventory.toml, or in a WSL distribution. Never delete or overwrite any of it, and never run
+compose down with -v.
+
+If there is none, change nothing and say so: that is the finished state.
+
+If there is some, carry it over. Make sure nobody is listening, then from the checkout that
+deploys it run python scripts/audiobookshelf-major.py --machine NAME, with NAME the machine
+in inventory.toml whose data it is. The script stops the writer, backs up, copies into
+audiobookshelf-3, compares the row counts, starts version 3, and starts version 2 again if
+any of that fails; logs/audiobookshelf-major.json says what happened. Then confirm that the
+application reads and writes: log in, open a library, and save a listening position. Ship
+two files in the same change. checks/audiobookshelf-major.toml, as
+.claude/rules/local-e2e.md describes, with on set to this PC, measures the running major (3),
+the rows of the books, podcasts, users and mediaProgresses tables (each no fewer than the
+report recorded), and the /status and /healthcheck replies. A .devkit-queue agent task, with
+when set to a moment one month out and on set to this PC, removes the old folder and the
+backup named in the report, only if that check is passing then.
+"""
