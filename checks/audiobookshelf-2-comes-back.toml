@@ -2,8 +2,14 @@
 #
 # Written by the robo QA session that failed #115 on 2026-12-26. No PC runs Audiobookshelf
 # yet, so there is no server or library of the owner's to measure. This drives the real
-# script with the real version 2 image instead, under container and project names of its own
-# and with no published port, so a real server on this PC is never touched.
+# script with the real version 2 and 3 images instead, under container and project names of
+# its own. It uses port 13378, the one people use, opened to this PC alone, and stops before
+# starting anything if something already answers there.
+#
+# "Any failure" is one failure of each step the script takes, each from a host just rolled
+# out, where version 3 has replaced version 2 and keeps refusing: stopping the service,
+# making the backup folder, the disk space, the copy, starting version 3, a version 3 that
+# crashes, and a version 3 that runs but lost rows. Every count below is out of those seven.
 
 request = "On any failure it starts version 2 again on its own folder, which nothing writes to. (PR #115)"
 symptom = "On 2026-12-26, on a host rolled out from 2.39.0 with 53 GB free where the carry-over needed 80 GB, the script exited 1 and started nothing: version 2 was not running, port 13378 did not answer, and version 3 kept restarting and refusing."
@@ -12,13 +18,39 @@ on = "DESKTOP-900MT6F"
 
 run = ['"{python}" "{checkout}/checks/version_2_comes_back.py" --work "{work}/host"']
 
-# About 15 s. The rest is for pulling the version 2 image, if it has been pruned.
+# A minute and a half, or over two on a busy PC: the seven share one port, so they take
+# turns. The rest is for pulling the two images, if they have been pruned.
 timeout = 600
 
-# The carry-over did fail for want of disk space, so the measurement below is of that.
+# The carry-over did fail for want of disk space, as on the day.
 [measure.out_of_space]
 min = 1
 
-# Version 2 is running afterwards and reports a 2.x version.
+# Each step did fail, and for the reason it was made to.
+[measure.failures_forced]
+min = 7
+
+# Before each, version 3 was refusing and restarting, and port 13378 did not answer.
+[measure.version_3_refused_first]
+min = 7
+
+# After each, port 13378 answers from outside the container, with a 2.x version.
 [measure.version_2_answers]
+min = 7
+
+# After each, the user made on version 2 at the start logs in there: it is on its own data.
+[measure.version_2_logs_in]
+min = 7
+
+# Containers of version 3 still running or restarting afterwards, over all seven.
+[measure.version_3_still_up]
+max = 0
+
+# Files in version 2's folder that were added, removed, changed or touched between version 2
+# being removed and being started again, over all seven.
+[measure.folder_files_changed]
+max = 0
+
+# The fewest files any of those comparisons covered.
+[measure.folder_files_compared]
 min = 1
