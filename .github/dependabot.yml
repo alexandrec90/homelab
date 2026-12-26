@@ -65,6 +65,25 @@ updates:
           - "minor"
           - "patch"
 
+  # The hook revs `.pre-commit-config.yaml` pins. devkit's own rev is ignored: adopting a
+  # devkit release moves it together with the vendored files it is compared against.
+  #
+  # One group whose pattern is `*`, not one by `update-types`: Dependabot cannot read the
+  # `v` a rev starts with as a version, so a group by update type would match no hook. A
+  # hook's major therefore arrives in this group too, and no setting stops that.
+  - package-ecosystem: pre-commit
+    directory: /
+    schedule:
+      interval: weekly
+    assignees:
+      - alexandrec90
+    ignore:
+      - dependency-name: "*devkit*"
+    groups:
+      minor-and-patch:
+        patterns:
+          - "*"
+
   # The actions the workflows pin. Majors land as individual PRs and the auto-merge
   # classifier holds them for review.
   - package-ecosystem: github-actions
