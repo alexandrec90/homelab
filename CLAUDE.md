@@ -27,7 +27,7 @@ stack's `stack.toml`: that is what makes the gate able to refuse it.
 | Layer | Choice |
 | --- | --- |
 | Stacks | Docker Compose, one file per stack |
-| Language | Python 3.12 here, 3.11 or newer on a host |
+| Language | Python 3.14 here, 3.11 or newer on a host |
 | Tests | pytest |
 | Lint | ruff |
 

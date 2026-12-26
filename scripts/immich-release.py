@@ -160,7 +160,7 @@ def tls_context() -> ssl.SSLContext:
 
     On Windows the trust store is whatever roots the machine has cached, and Windows
     fetches a root only when its own TLS stack first needs it. A PC that never had
-    Sectigo's root holds just its intermediate, so the pinned 3.12 failed api.github.com
+    Sectigo's root holds just its intermediate, so Python 3.12 failed api.github.com
     with "unable to get issuer certificate" while 3.13+ reached it (2026-11-26). A
     certificate in the trust store is still the anchor, and the hostname is still checked.
     """

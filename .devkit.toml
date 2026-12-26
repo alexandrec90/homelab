@@ -17,14 +17,13 @@ app = "homelab/"
 tests = "tests/"
 unit_tests = "tests"
 
-# The interpreter this project is pinned to — the same version `pyproject.toml`'s
-# `requires-python`, mypy and ruff's `target-version` carry. A lockfile pins the
-# packages but never the interpreter, so `worktree.py provision` built an ephemeral
-# box's .venv from whatever Python happened to run it — the workstation default,
-# which is a newer release than this on most machines. Keep this in step when you
-# move the version elsewhere.
+# The interpreter this project runs on, here and in CI. A lockfile pins the packages but
+# never the interpreter, so without this `worktree.py provision` builds the .venv from
+# whatever Python happens to run it. The workflows and the setup action name the same
+# version, and `tests/test_pins.py` fails when they disagree. `requires-python` is the
+# floor, not this pin; mypy's `python_version` and ruff's `target-version` follow the floor.
 [python]
-version = "3.12"
+version = "3.14"
 
 # The Bash output cap `invoke-capped.py` applies. `enforce-capped-bash.py` (vendored,
 # not wired as a hook) quotes the same `max_bytes`, so one field feeds both.
