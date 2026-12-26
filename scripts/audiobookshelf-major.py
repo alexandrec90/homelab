@@ -247,16 +247,18 @@ def migrate(
     if not (host.old / DATABASE).exists():
         return {"status": "no version 2 data here", "data": str(host.old)}
     backup = backup_root / stamp
-    backup_root.mkdir(parents=True, exist_ok=True)
-    for disk in (backup_root, host.data_root):
-        require_space(host.old, disk)
+    report: dict[str, object] = {"backup": str(backup), "old": str(host.old), "new": str(host.new)}
     # Left by an earlier run that failed. Absent, both fail, which is as good. Stopped first,
     # since `rm --force` kills it, perhaps in the middle of a write.
     run(["docker", "stop", OLD_CONTAINER])
     run(["docker", "rm", OLD_CONTAINER])
-    must(run([*host.compose, "stop", SERVICE]), "stopping Audiobookshelf")
-    report: dict[str, object] = {"backup": str(backup), "old": str(host.old), "new": str(host.new)}
+    # Everything that can fail is in here, the checks before the copy too: the rollout has
+    # already replaced version 2, so a failure that only stopped would leave no server.
     try:
+        must(run([*host.compose, "stop", SERVICE]), "stopping Audiobookshelf")
+        backup_root.mkdir(parents=True, exist_ok=True)
+        for disk in (backup_root, host.data_root):
+            require_space(host.old, disk)
         before = row_counts(host.old / DATABASE)
         report["rows"] = before
         copy_state(host.old, backup)

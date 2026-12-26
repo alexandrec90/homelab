@@ -1,0 +1,24 @@
+# An acceptance check (devkit's `scripts/acceptance.py`, `.claude/rules/local-e2e.md`).
+#
+# Written by the robo QA session that failed #115 on 2026-12-26. No PC runs Audiobookshelf
+# yet, so there is no server or library of the owner's to measure. This drives the real
+# script with the real version 2 image instead, under container and project names of its own
+# and with no published port, so a real server on this PC is never touched.
+
+request = "On any failure it starts version 2 again on its own folder, which nothing writes to. (PR #115)"
+symptom = "On 2026-12-26, on a host rolled out from 2.39.0 with 53 GB free where the carry-over needed 80 GB, the script exited 1 and started nothing: version 2 was not running, port 13378 did not answer, and version 3 kept restarting and refusing."
+asked = "2026-12-26"
+on = "DESKTOP-900MT6F"
+
+run = ['"{python}" "{checkout}/checks/version_2_comes_back.py" --work "{work}/host"']
+
+# About 15 s. The rest is for pulling the version 2 image, if it has been pruned.
+timeout = 600
+
+# The carry-over did fail for want of disk space, so the measurement below is of that.
+[measure.out_of_space]
+min = 1
+
+# Version 2 is running afterwards and reports a 2.x version.
+[measure.version_2_answers]
+min = 1
