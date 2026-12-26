@@ -17,7 +17,7 @@ standard library. Only `homelab/stack.py` imports PyYAML, so nothing else may im
 share a machine with any other, so pick a free port rather than reuse one.
 
 **A green gate says nothing about whether images work together**, because no PR run starts
-a container (the `E2E` job starts only the proxy, and only after the merge), and
+a container (the `E2E` job starts only the proxy and Audiobookshelf, after the merge), and
 `dependabot-automerge.yml` merges every green Dependabot PR, majors included.
 When two images have a known version relationship, record it as `image_limits` in the
 stack's `stack.toml`: that is what makes the gate able to refuse it.
