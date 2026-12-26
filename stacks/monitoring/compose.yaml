@@ -19,7 +19,7 @@ services:
 
   ntfy:
     <<: *common
-    image: binwiederhier/ntfy:v2.38.4
+    image: binwiederhier/ntfy:v2.39.0
     command: serve
     ports:
       - "8081:80"
