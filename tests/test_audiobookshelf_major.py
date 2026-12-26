@@ -93,9 +93,28 @@ def test_migrate_carries_everything_over_and_keeps_the_old_folder(host):
 
 
 def test_migrate_stops_the_writer_before_it_reads(host):
-    docker = Docker(fail="compose")
-    with pytest.raises(am.MigrationError, match="stopping"):
-        migrate(host, docker)
+    report = migrate(host, Docker(fail="compose"))
+    assert report["status"] == "failed"
+    assert "stopping Audiobookshelf failed" in report["error"]
+    assert report["running"].startswith("nothing: ")
+    assert not host.new.exists()
+
+
+@pytest.mark.parametrize("failure", ["no space", "no backup folder"])
+def test_a_failure_before_the_copy_starts_the_old_version(host, monkeypatch, failure):
+    """Regression guard for a full disk, which left a rolled-out machine with no server.
+
+    The rollout has already replaced version 2's container with one that refuses to start.
+    """
+    backups = host.data_root / am.BACKUP_FOLDER
+    if failure == "no space":
+        monkeypatch.setattr(am, "SPARE_BYTES", 10**18)
+    else:
+        backups.write_text("a file where the folder goes", encoding="utf-8")
+    docker = Docker()
+    report = am.migrate(host, docker, backups, STAMP, sleep=lambda _: None)
+    assert (report["status"], report["running"]) == ("failed", am.OLD_IMAGE)
+    assert docker.commands[-1] == am.old_version_command(host)
     assert not host.new.exists()
 
 

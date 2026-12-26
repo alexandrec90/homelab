@@ -123,9 +123,11 @@ time, and only after confirming the machine's backup is recent:
 - **Audiobookshelf 2 to 3:** on a machine that ran version 2, Audiobookshelf refuses to
   start until `python3 scripts/audiobookshelf-major.py` has run there, after the rollout.
   It backs the data up, copies it to `data/audiobookshelf-3`, compares the two, and starts
-  version 2 again if they differ. `data/audiobookshelf` and `data/audiobookshelf-2-backup`
-  are left in place. Version 3 no longer accepts the old per-user API token: use an API key
-  in scripts, and update the phone apps. A machine that never ran version 2 needs nothing.
+  version 2 again if they differ or anything else fails, such as too little disk space for
+  two copies. Fix what `logs/audiobookshelf-major.json` names, then run it again.
+  `data/audiobookshelf` and `data/audiobookshelf-2-backup` are left in place. Version 3 no
+  longer accepts the old per-user API token: use an API key in scripts, and update the phone
+  apps. A machine that never ran version 2 needs nothing.
 
 ## Backups
 
