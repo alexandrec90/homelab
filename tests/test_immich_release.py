@@ -12,6 +12,7 @@ from types import ModuleType
 import pytest
 import yaml
 
+# run-tests: reads .github/dependabot.yml .github/workflows/immich-release.yml
 REPO = Path(__file__).resolve().parents[1]
 
 

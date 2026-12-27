@@ -9,6 +9,7 @@ import pytest
 from homelab import fleet as fl
 from homelab.fleet import Fleet, FleetError, ImageLimit, Machine, Route, Site, Stack
 
+# run-tests: reads stacks/cloud/
 REPO = Path(__file__).resolve().parent.parent
 ROUTE = Route("web", "Web", 8080, "Apps")
 

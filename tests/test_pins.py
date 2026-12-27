@@ -6,6 +6,7 @@ from pathlib import Path
 
 import yaml
 
+# run-tests: reads .github/ .devkit.toml
 REPO = Path(__file__).resolve().parent.parent
 GITHUB = REPO / ".github"
 
