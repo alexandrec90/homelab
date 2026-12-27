@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-# run-tests: reads checks/ stacks/audio/compose.yaml
+# run-tests: reads checks/ stacks/
 REPO = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location(
     "version_2_comes_back", REPO / "checks" / "version_2_comes_back.py"

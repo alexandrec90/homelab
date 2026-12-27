@@ -48,6 +48,28 @@ def data_file(path: object, mode: object, root: Path = REPO) -> str | None:
     return relative.as_posix()
 
 
+def read_by(event: str, args: tuple[object, ...], root: Path = REPO) -> str | None:
+    """The data file of `root` that this audit event reads, if it reads one."""
+    if event == "_winapi.CopyFile2":  # `shutil` on Windows, which opens nothing in Python
+        return data_file(args[0], "r", root)
+    if event != "open":
+        return None
+    path, mode, flags = args
+    if mode is None and isinstance(flags, int) and flags & os.O_WRONLY:
+        return None  # `os.open` gives no mode, and Python writes its `__pycache__` with it
+    return data_file(path, mode, root)
+
+
+opened: set[str] = set()
+
+
+def record(event: str, args: tuple[object, ...]) -> None:
+    """The audit hook `conftest.py` installs."""
+    path = read_by(event, args)
+    if path is not None:
+        opened.add(path)
+
+
 def undeclared(opened: set[str], test_file: Path) -> list[str]:
     """Each of `opened` that no `# run-tests: reads` line of `test_file` covers."""
     declared = runner.declared_reads(test_file.read_text(encoding="utf-8"))
