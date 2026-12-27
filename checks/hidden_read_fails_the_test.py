@@ -80,10 +80,10 @@ def measure(pytest_command: Sequence[str] = UV_PYTEST) -> dict[str, int]:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         root = Path(folder).resolve()
         write_suite(root)
-        command = [*pytest_command, "-p", "shared_fixture", "-rA", "tests"]
+        # The option, because pytest obeys a caller's `PY_COLORS` before `NO_COLOR`, and
+        # `failed_files` finds no name in a coloured summary.
+        command = [*pytest_command, "--color=no", "-p", "shared_fixture", "-rA", "tests"]
         env = {k: v for k, v in os.environ.items() if not k.startswith("PYTEST_")}
-        env["NO_COLOR"] = "1"
-        env.pop("FORCE_COLOR", None)
         done = subprocess.run(
             command, cwd=root, env=env, capture_output=True, encoding="utf-8", errors="replace"
         )

@@ -47,6 +47,13 @@ def test_the_check_counts_what_a_missing_guard_lets_through(monkeypatch):
     assert check.measure(PYTEST)["hidden_reads_let_through"] == len(check.HIDDEN)
 
 
+def test_the_check_reads_the_summary_where_colour_is_forced(monkeypatch):
+    """Regression: `PY_COLORS=1` coloured the summary, and every hidden read counted as passed."""
+    monkeypatch.setenv("PY_COLORS", "1")
+    monkeypatch.setenv("FORCE_COLOR", "1")
+    assert check.measure(PYTEST)["hidden_reads_let_through"] == 0
+
+
 def test_the_check_is_an_error_when_its_tests_do_not_run():
     with pytest.raises(RuntimeError, match="did not run"):
         check.measure((sys.executable, "-c", "print('no tests')"))
