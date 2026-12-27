@@ -27,6 +27,7 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
+from support import past_rate_limit
 
 from homelab import envfile, stack
 from homelab.deploy import PROJECT
@@ -157,7 +158,7 @@ def test_a_pinned_image_is_on_its_registry(image):
     client refused valkey's OCI index with "manifest verification failed for digest"
     although the registry served it under that digest and its bytes hash to it.
     """
-    passed(run(["docker", "buildx", "imagetools", "inspect", image]))
+    passed(past_rate_limit(lambda: run(["docker", "buildx", "imagetools", "inspect", image])))
 
 
 def test_deploy_serves_the_whole_fleet_from_a_real_proxy(checkout, proxy_deploy):

@@ -1,4 +1,29 @@
-"""Shared by the tests that drive a deploy."""
+"""Shared by the tests that drive a deploy or ask a registry."""
+
+import subprocess
+import time
+from collections.abc import Callable
+
+RATE_LIMITED = "429 Too Many Requests"
+WAITS_SECONDS = (1, 3, 9)
+
+
+def past_rate_limit(
+    ask: Callable[[], subprocess.CompletedProcess[str]],
+    wait: Callable[[float], object] = time.sleep,
+) -> subprocess.CompletedProcess[str]:
+    """The registry's answer, asked again while it says only that it is busy.
+
+    A 429 says nothing about the image asked for. Any other failure is an answer, and so is
+    a 429 that outlasts the waits.
+    """
+    done = ask()
+    for seconds in WAITS_SECONDS:
+        if done.returncode == 0 or RATE_LIMITED not in done.stderr:
+            break
+        wait(seconds)
+        done = ask()
+    return done
 
 
 class Recorder:

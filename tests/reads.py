@@ -59,7 +59,12 @@ def read_by(event: str, args: tuple[object, ...], root: Path = REPO) -> str | No
     path, mode, flags = args
     if mode is None and isinstance(flags, int) and flags & os.O_WRONLY:
         return None  # `os.open` gives no mode, and Python writes its `__pycache__` with it
-    return data_file(path, mode, root)
+    found = data_file(path, mode, root)
+    # On Linux `shutil.rmtree` opens each folder by its bare name, relative to a `dir_fd` this
+    # event leaves out, so a `scripts` deleted elsewhere looks like the repository's own.
+    if mode is None and found is not None and not (root / found).is_file():
+        return None
+    return found
 
 
 opened: set[str] = set()
