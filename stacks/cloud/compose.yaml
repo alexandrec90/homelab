@@ -55,7 +55,20 @@ services:
 
   nextcloud-db:
     <<: *common
-    image: mariadb:11.8.10
+    image: mariadb:12.3.4
+    # Version 12 has a folder of its own, so version 11's stays as the way back. It refuses
+    # to start, rather than come up empty, until the data is carried over by
+    # `scripts/nextcloud-db-major.py`, which leaves the file looked for here.
+    entrypoint:
+      - sh
+      - -c
+      - |
+        if [ -d /v11/mysql ] && [ ! -f /var/lib/mysql/carried-over-from-11 ]; then
+          echo "MariaDB 11 data is waiting: run python3 scripts/nextcloud-db-major.py" >&2
+          exit 1
+        fi
+        exec docker-entrypoint.sh "$$@"
+      - sh
     command: --transaction-isolation=READ-COMMITTED
     environment:
       TZ: ${TZ:-Etc/UTC}
@@ -65,7 +78,8 @@ services:
       MARIADB_PASSWORD: ${NEXTCLOUD_DB_PASSWORD:?set NEXTCLOUD_DB_PASSWORD in .env}
       MARIADB_ROOT_PASSWORD: ${NEXTCLOUD_DB_ROOT_PASSWORD:?set NEXTCLOUD_DB_ROOT_PASSWORD in .env}
     volumes:
-      - ${DATA_ROOT}/nextcloud/db:/var/lib/mysql
+      - ${DATA_ROOT}/nextcloud/db:/v11:ro
+      - ${DATA_ROOT}/nextcloud/db-12:/var/lib/mysql
     healthcheck:
       test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
       interval: 10s
@@ -75,7 +89,7 @@ services:
 
   nextcloud-db-dump:
     <<: *common
-    image: mariadb:11.8.10
+    image: mariadb:12.3.4
     depends_on:
       nextcloud-db:
         condition: service_healthy

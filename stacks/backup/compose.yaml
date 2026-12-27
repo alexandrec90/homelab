@@ -30,6 +30,7 @@ services:
       RESTIC_BACKUP_ARGS: >-
         --exclude /source/rest-server
         --exclude /source/nextcloud/db
+        --exclude /source/nextcloud/db-12*
         --exclude /source/immich/postgres
         --exclude /source/immich/model-cache
         --exclude /source/immich/library/thumbs

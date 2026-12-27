@@ -1,0 +1,29 @@
+# alex-pc was off on 2026-12-26, when the other three PCs were searched and held no
+# Nextcloud data. No machine in inventory.toml exists yet, so none is expected here.
+when = "merged"
+on = "alex-pc"
+agent = """
+Nextcloud's database moved from MariaDB 11 to 12 in stacks/cloud/compose.yaml, and this PC
+could not be searched for MariaDB 11 data at the time. Look for it here: docker ps -a,
+docker images and docker volume ls for anything named mariadb, nextcloud or homelab, any
+Docker volume holding a file named ibdata1, and a folder nextcloud/db under a homelab
+checkout's data folder, under any data_root in inventory.toml, or in a WSL distribution.
+Never delete or overwrite any of it, and never run compose down with -v.
+
+If there is none, change nothing and say so: that is the finished state.
+
+If there is some, carry it over. Make sure nobody is using Nextcloud, then from the checkout
+that deploys it, updated to the default branch, run
+python scripts/nextcloud-db-major.py --machine NAME, with NAME the machine in inventory.toml
+whose data it is. The script stops the writers, backs up, restores into nextcloud/db-12,
+compares every table's rows and checksum, starts Nextcloud on MariaDB 12, and starts it on
+MariaDB 11 again if any of that fails; logs/nextcloud-db-major.json says what happened. Then
+confirm that the application reads and writes: log in, open a file that was there before, and
+upload one. Ship two files in the same change. checks/mariadb-major.toml, as
+.claude/rules/local-e2e.md describes, with on set to this PC, measures the running major (12),
+the rows of the oc_users, oc_filecache, oc_calendarobjects, oc_cards and oc_share tables (each
+no fewer than the report recorded, less what people may delete), and Nextcloud's /status.php
+reply. A .devkit-queue agent task, with when set to a moment one month out and on set to this
+PC, removes the old folder nextcloud/db and the backup named in the report, only if that check
+is passing then.
+"""

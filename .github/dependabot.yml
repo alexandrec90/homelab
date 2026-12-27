@@ -51,6 +51,13 @@ updates:
       - dependency-name: "*"
         update-types:
           - "version-update:semver-major"
+      # MariaDB 13 is out, and Nextcloud 35 supports 12.3 at most (`image_limits` in
+      # stacks/cloud/stack.toml). Naming it here is what stops devkit's fix pass sending a
+      # session at that major; patches still arrive. The task
+      # .devkit-queue/mariadb-13-look-again-0326.toml removes this on 2027-03-26.
+      - dependency-name: "mariadb"
+        update-types:
+          - "version-update:semver-major"
       # Immich is tracked by `scripts/immich-release.py` and its weekly workflow instead.
       # Its GHCR repositories carry a tag per pull-request build, so listing them took
       # this job about 5,000 requests, until GHCR answered 429 and the job failed. A
