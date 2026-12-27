@@ -11,7 +11,7 @@ host, NAS or LAN address is reached: the inventory is replaced with `10.0.0.x` m
 Every test works in a copy of the checkout under `tmp_path`, so a real `.env`,
 `.generated/` and `data/` are never touched. No stack runs as written, because the machine
 running them is not a host and its ports may not be free: the only containers started are
-the proxy's and Audiobookshelf's, with their published ports taken out.
+the proxy's, Audiobookshelf's and Nextcloud's, with their published ports taken out.
 """
 
 from __future__ import annotations
@@ -197,17 +197,23 @@ const main = async (first, library) => {
 """
 
 
-@pytest.fixture
-def audiobookshelf_2(checkout: Path) -> Iterator[ModuleType]:
-    """Version 2 running on a host's own folders, as `scripts/audiobookshelf-major.py` runs it."""
+def load_major(checkout: Path, name: str) -> ModuleType:
+    """A carry-over script, copied into the checkout and imported from there."""
     (checkout / "scripts").mkdir()
-    script = shutil.copy(REPO / "scripts" / "audiobookshelf-major.py", checkout / "scripts")
-    spec = importlib.util.spec_from_file_location("audiobookshelf_major_e2e", script)
+    script = shutil.copy(REPO / "scripts" / f"{name}.py", checkout / "scripts")
+    spec = importlib.util.spec_from_file_location(f"{name.replace('-', '_')}_e2e", script)
     assert spec is not None
     assert spec.loader is not None
     major = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = major  # dataclasses reads its module's annotations here
     spec.loader.exec_module(major)
+    return major
+
+
+@pytest.fixture
+def audiobookshelf_2(checkout: Path) -> Iterator[ModuleType]:
+    """Version 2 running on a host's own folders, as `scripts/audiobookshelf-major.py` runs it."""
+    major = load_major(checkout, "audiobookshelf-major")
     if run(["docker", "container", "inspect", major.OLD_CONTAINER]).returncode == 0:
         pytest.fail(f"this machine already has a container named {major.OLD_CONTAINER}")
     place_alone(checkout, "audio", published=2)
@@ -244,3 +250,92 @@ def test_audiobookshelf_2_data_is_carried_to_3(checkout, audiobookshelf_2):
     after = (major.SERVICE, "node", "-e", ABS_CALLS + "main(false, 'After')")
     served = passed(homelab(checkout, *compose, "exec", "-T", *after)).stdout
     assert json.loads(served) == ["After", "Before"]
+
+
+# Something in every kind of table people fill: a login, a group, a setting whose text is
+# not ASCII, and a file Nextcloud has indexed.
+NEXTCLOUD_SEED = """
+set -e
+OC_PASS=e2e-Password-77 php occ user:add --password-from-env --display-name 'Zoë 🎈' zoe
+php occ group:add family
+php occ group:adduser family zoe
+php occ config:app:set homelab e2e --value 'Zoë 🎈'
+mkdir -p data/zoe/files
+echo carried > data/zoe/files/note.txt
+php occ files:scan zoe
+"""
+
+
+@pytest.fixture
+def nextcloud_on_11(checkout: Path) -> Iterator[ModuleType]:
+    """Nextcloud installed and used on MariaDB 11, as a machine that ran the old pin has it."""
+    major = load_major(checkout, "nextcloud-db-major")
+    place_alone(checkout, "cloud", published=1)
+    host = major.read_host(checkout, EDGE)
+    image = major.OLD_IMAGE
+    compose = host.with_database("db-11", major.old_spec(host, image), dump=image)
+    try:
+        major.start_nextcloud(compose, major.run_in(checkout))
+        inside = ["exec", "-T", "--user", "www-data", major.APP, "sh", "-c", NEXTCLOUD_SEED]
+        passed(run([*compose, *inside], checkout))
+        yield major
+    finally:
+        homelab(checkout, "compose", "--machine", EDGE, "down")
+        # The containers' own users own what they wrote, and pytest could not remove it.
+        clean = ["docker", "run", "--rm", "--volume", f"{host.data.parent.as_posix()}:/data"]
+        run([*clean, "--entrypoint", "rm", image, "-rf", "/data/nextcloud"])
+
+
+def test_nextcloud_is_carried_from_mariadb_11_to_12(checkout, nextcloud_on_11, monkeypatch):
+    """Refused before the script, back on 11 when tables differ, and whole on 12 after it."""
+    major = nextcloud_on_11
+    compose = ("compose", "--machine", EDGE)
+
+    def occ(*args: str) -> str:
+        inside = ("exec", "-T", "--user", "www-data", major.APP, "php", "occ", *args)
+        return passed(homelab(checkout, *compose, *inside)).stdout
+
+    def server() -> str:
+        inside = ("exec", "-T", major.DATABASE, "mariadbd", "--version")
+        return passed(homelab(checkout, *compose, *inside)).stdout
+
+    def seeded() -> list[object]:
+        zoe = json.loads(occ("user:info", "zoe", "--output=json"))
+        setting = occ("config:app:get", "homelab", "e2e").strip()
+        note = occ("files:get", "/zoe/files/note.txt").strip()
+        return [zoe["display_name"], zoe["groups"], setting, note]
+
+    def database_checks() -> dict[str, str]:
+        """What Nextcloud says of its database. It exits 1 over any advice, e-mail's too."""
+        inside = ("exec", "-T", "--user", "www-data", major.APP, "php", "occ", "setupchecks")
+        said = json.loads(homelab(checkout, *compose, *inside, "--output=json").stdout)
+        return {name.rpartition("\\")[2]: c["severity"] for name, c in said["database"].items()}
+
+    on_11 = database_checks()
+    assert seeded() == ["Zoë 🎈", ["family"], "Zoë 🎈", "carried"]
+
+    refused = homelab(checkout, *compose, "run", "--rm", "--no-deps", major.DATABASE)
+    assert refused.returncode == 1
+    assert "nextcloud-db-major.py" in refused.stdout + refused.stderr
+
+    host = major.read_host(checkout, EDGE)
+    with monkeypatch.context() as patch:
+        patch.setattr(major, "differences", lambda before, after: ["forced"])
+        report = major.migrate(host, major.run_in(checkout), "forced")
+    assert (report["status"], report["running"]) == ("failed", major.OLD_IMAGE), report
+    assert "forced" in report["error"]
+    assert "11.8" in server()
+
+    script = ["scripts/nextcloud-db-major.py", "--machine", EDGE]
+    done = run([sys.executable, "-S", *script], checkout)
+    text = (checkout / "logs" / "nextcloud-db-major.json").read_text(encoding="utf-8")
+    assert done.returncode == 0, text
+    assert json.loads(text)["status"] == "carried over"
+    assert json.loads(text)["tables"]["nextcloud.oc_users"] == 2
+    assert "12.3" in server()
+    on_12 = database_checks()
+    assert on_12["SupportedDatabase"] == "success"
+    assert on_12 == on_11
+    assert seeded() == ["Zoë 🎈", ["family"], "Zoë 🎈", "carried"]
+    # What was there on 11 is untouched beside it, and so is the dump.
+    assert Path(json.loads(text)["backup"], "databases.sql").stat().st_size > 0

@@ -1,0 +1,19 @@
+# On 2026-12-26 Nextcloud 35.0.4 supported MariaDB 12.3 at most, so 11 went to 12, not 13.
+# Nextcloud's master branch already allowed 13.2, so the next Nextcloud major should lift it.
+when = "after:2027-03-26T09:00-05:00"
+agent = """
+MariaDB 13 was held back because Nextcloud 35 supports 12.3 at most. Look again. In
+.github/dependabot.yml, remove the docker-compose ignore entry whose dependency-name is
+"mariadb", with the comment above it; leave the "*" entry and the Immich ones. While that
+entry is there, devkit's fix pass sends nobody at a new MariaDB major.
+
+Then read MAX_MARIADB in apps/settings/lib/SetupChecks/SupportedDatabase.php of
+nextcloud/server, on the stable branch of the Nextcloud major that stacks/cloud/compose.yaml
+pins. If it is still below 13, and no newer Nextcloud major that allows 13 is released, put
+the entry back with today's reason, and ship it with a new .devkit-queue task like this one,
+under a new file name and dated three months later. If a newer Nextcloud major is what allows
+13, say so in the pull request: Nextcloud moves first, one major at a time, and
+docs/deploying.md says how. If 13 is allowed already, ship the removal alone: the fix pass
+then sends a session that carries the data over, with scripts/nextcloud-db-major.py as its
+model.
+"""

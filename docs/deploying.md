@@ -128,6 +128,15 @@ time, and only after confirming the machine's backup is recent:
   `data/audiobookshelf` and `data/audiobookshelf-2-backup` are left in place. Version 3 no
   longer accepts the old per-user API token: use an API key in scripts, and update the phone
   apps. A machine that never ran version 2 needs nothing.
+- **MariaDB 11 to 12:** on a machine that ran Nextcloud on MariaDB 11, the database refuses
+  to start, and Nextcloud with it, until `python3 scripts/nextcloud-db-major.py` has run
+  there. Run it after `git pull` and before the rollout: a rollout that finds the old data
+  waiting fails, and can leave the machine's other services half updated until the next one.
+  It dumps the database to `data/nextcloud/db-11-backup`, restores the dump into
+  `data/nextcloud/db-12`, compares every table, and starts Nextcloud on MariaDB 11 again if
+  they differ or anything else fails. Fix what `logs/nextcloud-db-major.json` names, then
+  run it again. `data/nextcloud/db` and the backup are left in place. A machine that never
+  ran Nextcloud needs nothing.
 
 ## Backups
 
