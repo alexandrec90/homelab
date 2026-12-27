@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import importlib.util
+import os
+import shutil
 import tomllib
 from pathlib import Path
 
@@ -74,6 +76,36 @@ def test_data_file_knows_a_read_of_the_repositorys_data(tmp_path, path, mode, ex
 
 def test_data_file_ignores_a_file_descriptor():
     assert reads.data_file(3, "r") is None
+
+
+@pytest.mark.parametrize("copy", [shutil.copy, shutil.copy2, shutil.copyfile])
+def test_a_copy_is_recorded_as_a_read(tmp_path, copy):
+    """Regression guard: Windows recorded no copy, so a line passed there and failed in CI."""
+    path = "checks/tests-name-what-they-read.toml"
+    reads.opened.clear()
+    copy(REPO / path, tmp_path / "copy.toml")
+    assert reads.opened == {path}
+
+
+@pytest.mark.parametrize(
+    ("event", "mode", "flags", "expected"),
+    [
+        ("open", "r", os.O_RDONLY, "inventory.toml"),
+        ("open", None, os.O_RDONLY, "inventory.toml"),
+        ("open", None, os.O_CREAT | os.O_EXCL | os.O_WRONLY, None),
+        ("open", "w", os.O_CREAT | os.O_WRONLY, None),
+        ("os.remove", "r", os.O_RDONLY, None),
+    ],
+)
+def test_read_by_leaves_out_a_write(tmp_path, event, mode, flags, expected):
+    """Regression guard: Python writing `__pycache__` in a fresh checkout failed a test."""
+    args = (str(tmp_path / "inventory.toml"), mode, flags)
+    assert reads.read_by(event, args, tmp_path) == expected
+
+
+def test_read_by_knows_the_event_of_a_windows_copy(tmp_path):
+    args = (str(tmp_path / "inventory.toml"), str(tmp_path / "copy.toml"), 8)
+    assert reads.read_by("_winapi.CopyFile2", args, tmp_path) == "inventory.toml"
 
 
 def test_undeclared_lists_only_what_no_line_covers(tmp_path):
