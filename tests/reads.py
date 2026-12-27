@@ -7,9 +7,11 @@ file does not name, so the lines cannot fall behind the tests.
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
 import os
 import sys
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from types import ModuleType
 
@@ -68,6 +70,31 @@ def record(event: str, args: tuple[object, ...]) -> None:
     path = read_by(event, args)
     if path is not None:
         opened.add(path)
+
+
+# What pytest reads once and a test then uses: by test file, what importing it opened, and by
+# fixture name, what setting it up opened.
+at_import: dict[Path, set[str]] = {}
+in_fixture: dict[str, set[str]] = {}
+
+
+@contextlib.contextmanager
+def recorded() -> Iterator[set[str]]:
+    """The data files opened inside the block, filled in at its end and still in `opened`."""
+    before = set(opened)
+    opened.clear()
+    inside: set[str] = set()
+    try:
+        yield inside
+    finally:
+        inside |= opened
+        opened.update(before)
+
+
+def used_by(test_file: Path, fixtures: Iterable[str]) -> set[str]:
+    """What the running test opened, with what its file and its fixtures opened before it."""
+    earlier = [at_import.get(test_file, set()), *(in_fixture.get(f, set()) for f in fixtures)]
+    return opened.union(*earlier)
 
 
 def undeclared(opened: set[str], test_file: Path) -> list[str]:
