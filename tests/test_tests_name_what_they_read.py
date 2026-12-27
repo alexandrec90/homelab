@@ -1,0 +1,83 @@
+"""A change to a data file alone runs the tests that read it, and a test that hides one fails."""
+
+from __future__ import annotations
+
+import importlib.util
+import tomllib
+from pathlib import Path
+
+import pytest
+import reads
+
+# run-tests: reads checks/tests-name-what-they-read.toml
+REPO = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location(
+    "tests_name_what_they_read", REPO / "checks" / "tests_name_what_they_read.py"
+)
+assert SPEC is not None
+assert SPEC.loader is not None
+check = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(check)
+
+
+@pytest.mark.parametrize(
+    ("path", "test"),
+    [
+        ("inventory.toml", "tests/test_fleet.py"),
+        ("stacks/media/stack.toml", "tests/test_fleet.py"),
+        ("stacks/photos/compose.yaml", "tests/test_immich_release.py"),
+        (".devkit.toml", "tests/test_e2e.py"),
+    ],
+)
+def test_a_change_to_one_data_file_runs_the_test_that_reads_it(path, test):
+    """Regression guard: none of these ran, inventory.toml's change running nothing at all."""
+    assert test in reads.runner.tests_for([path], REPO)[0]
+
+
+def test_the_check_meets_its_own_bounds(capsys):
+    assert check.main() == 0
+    lines = capsys.readouterr().out.splitlines()
+    measured = {name: int(value) for name, value in (line.split(" = ") for line in lines)}
+    text = (REPO / "checks" / "tests-name-what-they-read.toml").read_text(encoding="utf-8")
+    bounds = tomllib.loads(text)["measure"]
+    assert measured.keys() == bounds.keys()
+    for name, bound in bounds.items():
+        assert bound.get("min", 0) <= measured[name] <= bound.get("max", 10**9), name
+
+
+def test_the_check_counts_a_file_that_runs_nothing_and_a_missed_reader(capsys):
+    files = ["inventory.toml", ".devkit.toml", "README.md"]
+    run = {"inventory.toml": [], ".devkit.toml": ["tests/test_pins.py"]}
+    assert check.measure(files, run.__getitem__) == {
+        "files_checked": 2,
+        "files_that_run_nothing": 1,
+        "readers_missed": 3,
+    }
+    assert ".devkit.toml does not run tests/test_e2e.py\n" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("path", "mode", "expected"),
+    [
+        ("inventory.toml", "r", "inventory.toml"),
+        ("stacks/audio/compose.yaml", "rb", "stacks/audio/compose.yaml"),
+        ("stacks/../inventory.toml", None, "inventory.toml"),
+        ("inventory.toml", "w", None),
+        ("homelab/fleet.py", "r", None),
+        ("logs/ship-intent.md", "r", None),
+        ("../elsewhere.toml", "r", None),
+    ],
+)
+def test_data_file_knows_a_read_of_the_repositorys_data(tmp_path, path, mode, expected):
+    assert reads.data_file(tmp_path / path, mode, tmp_path) == expected
+
+
+def test_data_file_ignores_a_file_descriptor():
+    assert reads.data_file(3, "r") is None
+
+
+def test_undeclared_lists_only_what_no_line_covers(tmp_path):
+    test = tmp_path / "test_x.py"
+    test.write_text("# run-tests: reads stacks/ .env.example\n", encoding="utf-8")
+    opened = {"stacks/audio/compose.yaml", ".env.example", "inventory.toml"}
+    assert reads.undeclared(opened, test) == ["inventory.toml"]

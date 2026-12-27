@@ -9,7 +9,7 @@ import pytest
 from homelab import fleet as fl
 from homelab.fleet import Fleet, FleetError, ImageLimit, Machine, Route, Site, Stack
 
-# run-tests: reads stacks/cloud/
+# run-tests: reads stacks/ inventory.toml
 REPO = Path(__file__).resolve().parent.parent
 ROUTE = Route("web", "Web", 8080, "Apps")
 

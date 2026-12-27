@@ -19,7 +19,7 @@ from support import project
 
 from homelab.fleet import load_stacks
 
-# run-tests: reads stacks/cloud/ stacks/backup/ .github/dependabot.yml
+# run-tests: reads stacks/ .github/dependabot.yml
 REPO = Path(__file__).resolve().parents[1]
 STAMP = "20261226-120000"
 

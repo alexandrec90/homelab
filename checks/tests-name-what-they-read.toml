@@ -1,0 +1,23 @@
+# An acceptance check (devkit's `scripts/acceptance.py`, `.claude/rules/local-e2e.md`).
+#
+# Written by the robo QA session that failed #120 on 2026-12-27. It asks this repository's
+# own `scripts/run-tests.py` which tests it would run for a change to one data file alone,
+# for every data file git tracks here that a test reads. It runs no test and changes no file.
+
+request = "Name the files each test reads, so a stack-only change runs its tests. This adds that line to every test here that reads the repository's own data files. (PR #120)"
+symptom = "On 2026-12-27 a change to inventory.toml alone made `python scripts/run-tests.py` print 'no test named for inventory.toml' and run none of the tests that read it, though tests/test_fleet.py checks that file."
+asked = "2026-12-27"
+
+run = ['"{python}" "{checkout}/checks/tests_name_what_they_read.py"']
+
+# Data files that were asked about: the inventory, every stack, and the settings files.
+[measure.files_checked]
+min = 30
+
+# Of those, the ones whose change alone runs no test at all.
+[measure.files_that_run_nothing]
+max = 0
+
+# Pairs of a file and a test that reads it, where the file's change does not run the test.
+[measure.readers_missed]
+max = 0

@@ -1,0 +1,54 @@
+"""Which of the repository's data files a test opens, and whether its file says so.
+
+`scripts/run-tests.py` runs a test for a changed data file only when the test file holds a
+`# run-tests: reads <path>` line. `conftest.py` uses this to fail a test that opens one its
+file does not name, so the lines cannot fall behind the tests.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+import sys
+from pathlib import Path
+from types import ModuleType
+
+REPO = Path(__file__).resolve().parents[1]
+# Python is left out because the runner finds a module's test by its name.
+SOURCE = {".py", ".pyc", ".pyi"}
+# Written by a run, or by the tools around it, and never committed.
+UNTRACKED = {".git", ".venv", ".pytest_cache", ".ruff_cache", ".mypy_cache", "logs"}
+
+
+def load_runner() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("run_tests", REPO / "scripts" / "run-tests.py")
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["run_tests"] = module  # dataclasses reads its module's annotations here
+    spec.loader.exec_module(module)
+    return module
+
+
+runner = load_runner()
+
+
+def data_file(path: object, mode: object, root: Path = REPO) -> str | None:
+    """`path` relative to `root` when opening it reads one of the repository's data files."""
+    if not isinstance(path, str | bytes | os.PathLike):
+        return None  # a file descriptor
+    if isinstance(mode, str) and set(mode) & set("wax"):
+        return None
+    try:
+        relative = Path(os.path.abspath(os.fsdecode(path))).relative_to(root)
+    except ValueError:
+        return None
+    if not relative.parts or relative.parts[0] in UNTRACKED or relative.suffix in SOURCE:
+        return None
+    return relative.as_posix()
+
+
+def undeclared(opened: set[str], test_file: Path) -> list[str]:
+    """Each of `opened` that no `# run-tests: reads` line of `test_file` covers."""
+    declared = runner.declared_reads(test_file.read_text(encoding="utf-8"))
+    return sorted(path for path in opened if not runner.is_read(path, declared))
