@@ -99,8 +99,25 @@ def test_a_copy_is_recorded_as_a_read(tmp_path, copy):
 )
 def test_read_by_leaves_out_a_write(tmp_path, event, mode, flags, expected):
     """Regression guard: Python writing `__pycache__` in a fresh checkout failed a test."""
+    (tmp_path / "inventory.toml").touch()
     args = (str(tmp_path / "inventory.toml"), mode, flags)
     assert reads.read_by(event, args, tmp_path) == expected
+
+
+@pytest.mark.parametrize("name", ["scripts", "cache"])
+def test_read_by_leaves_out_a_folder_opened_to_delete_it(tmp_path, monkeypatch, name):
+    """Regression guard: on Linux, a test that deleted a folder named `scripts` failed."""
+    (tmp_path / "scripts").mkdir()
+    monkeypatch.chdir(tmp_path)
+    assert reads.read_by("open", (name, None, os.O_RDONLY), tmp_path) is None
+
+
+def test_deleting_a_folder_elsewhere_is_not_a_read(tmp_path, monkeypatch):
+    monkeypatch.chdir(REPO)
+    (tmp_path / "gone" / "scripts" / "cache").mkdir(parents=True)
+    reads.opened.clear()
+    shutil.rmtree(tmp_path / "gone")
+    assert reads.opened == set()
 
 
 def test_read_by_knows_the_event_of_a_windows_copy(tmp_path):
