@@ -18,6 +18,7 @@ import pytest
 import yaml
 from support import project
 
+# run-tests: reads stacks/audio/
 REPO = Path(__file__).resolve().parents[1]
 STAMP = "20261226-120000"
 

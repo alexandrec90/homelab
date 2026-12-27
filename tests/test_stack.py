@@ -10,6 +10,8 @@ import yaml
 from homelab import stack
 from homelab.fleet import ImageLimit, Route, Stack, load_stacks
 
+# What `scripts/run-tests.py` runs this file for, besides `homelab/stack.py`.
+# run-tests: reads stacks/ .env.example .github/dependabot.yml
 REPO = Path(__file__).resolve().parent.parent
 
 CLEAN_COMPOSE = """
