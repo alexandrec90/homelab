@@ -1,0 +1,24 @@
+# An acceptance check (devkit's `scripts/acceptance.py`, `.claude/rules/local-e2e.md`).
+#
+# Written by the robo QA session that failed #122 on 2026-12-27. It copies this repository's
+# real guard (`tests/conftest.py` and `tests/reads.py`) and the real runner to a temporary
+# folder, puts test files beside them that read a data file in each way a test can, and runs
+# them with pytest. It changes nothing in the checkout.
+
+request = "Name every data file the tests read, and fail a test that hides one. tests/conftest.py now records the data files each test opens and fails the test when its file does not name one, so the lines cannot fall behind again. (PR #122)"
+symptom = "On 2026-12-27 a test file with no `# run-tests: reads` line that read README.md at import and docs/deploying.md in a module-scoped fixture passed; only a read in the body of a test, or a copy, failed."
+asked = "2026-12-27"
+
+run = ['"{python}" "{checkout}/checks/hidden_read_fails_the_test.py"']
+
+# Test files that hide a read, one for each way of reading.
+[measure.hidden_reads]
+min = 7
+
+# Of those, the ones that passed.
+[measure.hidden_reads_let_through]
+max = 0
+
+# Test files that name what they read, or read nothing, and failed all the same.
+[measure.honest_files_failed]
+max = 0
