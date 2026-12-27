@@ -10,6 +10,7 @@ from types import ModuleType
 
 import pytest
 
+# run-tests: reads .devkit.toml
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 

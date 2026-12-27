@@ -13,6 +13,7 @@ import pytest
 import yaml
 
 # run-tests: reads .github/dependabot.yml .github/workflows/immich-release.yml
+# run-tests: reads stacks/photos/compose.yaml
 REPO = Path(__file__).resolve().parents[1]
 
 
