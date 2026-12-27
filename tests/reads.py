@@ -119,7 +119,7 @@ def ignored(paths: list[str], root: Path = REPO) -> set[str]:
     """
     try:
         answer = subprocess.run(
-            ["git", "check-ignore", "--stdin", "-z"],
+            ["git", "check-ignore", "--stdin", "-z"],  # noqa: S607 - git is wherever PATH has it
             cwd=root,
             input="\0".join(paths).encode(),
             capture_output=True,
