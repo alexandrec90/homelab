@@ -59,6 +59,8 @@ def read_by(event: str, args: tuple[object, ...], root: Path = REPO) -> str | No
     path, mode, flags = args
     if mode is None and isinstance(flags, int) and flags & os.O_WRONLY:
         return None  # `os.open` gives no mode, and Python writes its `__pycache__` with it
+    if mode is None and isinstance(path, str | bytes | os.PathLike) and not os.path.isfile(path):
+        return None  # `shutil.rmtree` opens a folder by its bare name, from a `dir_fd` not given
     return data_file(path, mode, root)
 
 

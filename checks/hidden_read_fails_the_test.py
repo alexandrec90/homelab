@@ -53,6 +53,11 @@ HONEST = {
     "names_it": "# run-tests: reads data.toml\n" + READ_AT_IMPORT,
     "names_its_fixture": "# run-tests: reads data.toml\ndef test_it(shared): assert shared\n",
     "reads_nothing": "def test_it(): pass\n",
+    # Linux opens the folder inside by its bare name, which is also a folder of the repository.
+    "removes_a_folder": (
+        "import tempfile\ndef test_it():\n"
+        "    with tempfile.TemporaryDirectory() as folder: (Path(folder) / 'tests').mkdir()\n"
+    ),
 }
 
 
