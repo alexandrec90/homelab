@@ -130,3 +130,24 @@ def test_undeclared_lists_only_what_no_line_covers(tmp_path):
     test.write_text("# run-tests: reads stacks/ .env.example\n", encoding="utf-8")
     opened = {"stacks/audio/compose.yaml", ".env.example", "inventory.toml"}
     assert reads.undeclared(opened, test) == ["inventory.toml"]
+
+
+def test_undeclared_leaves_out_what_git_ignores(tmp_path):
+    """Regression guard: Hypothesis's own cache, written by the run, failed `test_stack.py`."""
+    test = tmp_path / "test_x.py"
+    test.write_text("", encoding="utf-8")
+    opened = {".hypothesis/unicode_data/16.0.0/charmap.json.gz", "inventory.toml"}
+    assert reads.undeclared(opened, test) == ["inventory.toml"]
+
+
+def test_ignored_is_nothing_where_there_is_no_repository(tmp_path, monkeypatch):
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    assert reads.ignored([".hypothesis/x"], tmp_path) == set()
+
+
+def test_ignored_is_nothing_without_git(monkeypatch):
+    def no_git(*_args, **_kwargs):
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(reads.subprocess, "run", no_git)
+    assert reads.ignored([".hypothesis/x"]) == set()

@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import os
+import subprocess
 import sys
 from collections.abc import Iterable, Iterator
 from pathlib import Path
@@ -105,4 +106,25 @@ def used_by(test_file: Path, fixtures: Iterable[str]) -> set[str]:
 def undeclared(opened: set[str], test_file: Path) -> list[str]:
     """Each of `opened` that no `# run-tests: reads` line of `test_file` covers."""
     declared = runner.declared_reads(test_file.read_text(encoding="utf-8"))
-    return sorted(path for path in opened if not runner.is_read(path, declared))
+    missing = sorted(path for path in opened if not runner.is_read(path, declared))
+    unowned = ignored(missing) if missing else set()
+    return [path for path in missing if path not in unowned]
+
+
+def ignored(paths: list[str], root: Path = REPO) -> set[str]:
+    """Those of `paths` that git ignores: no commit changes one, so no line need name it.
+
+    Asked of git rather than listed in `UNTRACKED`, so a tool's new cache needs no edit here.
+    None where git cannot say, which only makes the guard stricter.
+    """
+    try:
+        answer = subprocess.run(
+            ["git", "check-ignore", "--stdin", "-z"],
+            cwd=root,
+            input="\0".join(paths).encode(),
+            capture_output=True,
+            check=False,  # 1 is "none of them", 128 is "no repository here"
+        )
+    except OSError:
+        return set()
+    return {path for path in answer.stdout.decode().split("\0") if path}
